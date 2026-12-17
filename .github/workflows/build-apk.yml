@@ -1,0 +1,159 @@
+
+name: Crear APK Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar proyecto
+        uses: actions/checkout@v7
+
+      - name: Preparar Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Preparar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar SDK 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.13'
+
+      - name: Crear proyecto Android
+        run: |
+          mkdir -p app/src/main/java/com/example/minecraftai
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "MinecraftAIAssistant"
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.13.2' apply false
+          }
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.example.minecraftai'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.example.minecraftai'
+                  minSdk 29
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:label="Minecraft AI Assistant">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/example/minecraftai/MainActivity.java <<'EOF'
+          package com.example.minecraftai;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.graphics.Color;
+          import android.view.Gravity;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  LinearLayout layout = new LinearLayout(this);
+                  layout.setOrientation(LinearLayout.VERTICAL);
+                  layout.setGravity(Gravity.CENTER);
+                  layout.setPadding(32, 32, 32, 32);
+                  layout.setBackgroundColor(Color.rgb(15, 20, 28));
+
+                  TextView title = new TextView(this);
+                  title.setText("MINECRAFT AI ASSISTANT");
+                  title.setTextColor(Color.WHITE);
+                  title.setTextSize(24);
+                  title.setGravity(Gravity.CENTER);
+
+                  TextView status = new TextView(this);
+                  status.setText("Aplicación instalada correctamente.");
+                  status.setTextColor(Color.LTGRAY);
+                  status.setTextSize(16);
+                  status.setGravity(Gravity.CENTER);
+                  status.setPadding(0, 30, 0, 30);
+
+                  Button button = new Button(this);
+                  button.setText("Comprobar aplicación");
+                  button.setOnClickListener(v ->
+                      status.setText("¡Todo funciona correctamente!")
+                  );
+
+                  layout.addView(title);
+                  layout.addView(status);
+                  layout.addView(button);
+
+                  setContentView(layout);
+              }
+          }
+          EOF
+
+      - name: Compilar APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minecraft-AI-Assistant
+          path: app/build/outputs/apk/debug/app-debug.apk
+          
